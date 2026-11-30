@@ -7,36 +7,76 @@ final class SettingsWindowController {
     static let shared = SettingsWindowController()
 
     private var window: NSWindow?
+    private var tabs: NSTabViewController?
 
-    private static var title: String { tr("Dynamic Island Settings", "Настройки Dynamic Island") }
-
-    /// Re-titles the open window after the language changes.
+    /// Re-labels the tabs after the language changes.
     func languageDidChange() {
-        window?.title = Self.title
+        guard let tabs else { return }
+        for item in tabs.tabViewItems {
+            guard let tab = item.identifier as? SettingsTab else { continue }
+            item.label = tab.title
+        }
+        window?.title = tabs.tabViewItems[tabs.selectedTabViewItemIndex].label
     }
 
     func show() {
         if window == nil {
-            let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 520, height: 720),
-                styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
-                backing: .buffered,
-                defer: false
-            )
-            window.title = Self.title
+            let tabs = NSTabViewController()
+            tabs.tabStyle = .toolbar
+            for tab in SettingsTab.allCases {
+                let host = NSHostingController(rootView: SettingsView(tab: tab))
+                host.sizingOptions = []
+                let item = NSTabViewItem(viewController: host)
+                item.identifier = tab
+                item.label = tab.title
+                item.image = NSImage(systemSymbolName: tab.symbol, accessibilityDescription: nil)
+                tabs.addTabViewItem(item)
+            }
+
+            let window = NSWindow(contentViewController: tabs)
+            window.styleMask = [.titled, .closable, .miniaturizable]
+            window.toolbarStyle = .preference
             window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: SettingsView())
+            window.setContentSize(SettingsView.size)
             window.center()
             self.window = window
+            self.tabs = tabs
         }
-        window?.title = Self.title
         CalendarStore.shared.refresh()
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
     }
 }
 
+enum SettingsTab: String, CaseIterable {
+    case general, calendar, devices, weather, updates
+
+    var title: String {
+        switch self {
+        case .general: tr("General", "Основные")
+        case .calendar: tr("Calendar", "Календарь")
+        case .devices: tr("Devices", "Устройства")
+        case .weather: tr("Weather", "Погода")
+        case .updates: tr("Updates", "Обновления")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .general: "gearshape"
+        case .calendar: "calendar"
+        case .devices: "battery.75percent"
+        case .weather: "cloud.sun"
+        case .updates: "arrow.triangle.2.circlepath"
+        }
+    }
+}
+
 struct SettingsView: View {
+    static let size = NSSize(width: 520, height: 600)
+
+    let tab: SettingsTab
+
     @ObservedObject private var updates = UpdateManager.shared
     @ObservedObject private var calendars = CalendarStore.shared
     @ObservedObject private var weather = WeatherStore.shared
@@ -61,122 +101,146 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section(tr("General", "Основные")) {
-                Picker(tr("Language", "Язык"), selection: $language) {
-                    ForEach(AppLanguage.allCases) { Text($0.title).tag($0.rawValue) }
-                }
-                Toggle(tr("Launch at login", "Запускать при входе в систему"), isOn: Binding(
-                    get: { state.launchAtLogin },
-                    set: { state.setLaunchAtLogin($0) }
-                ))
-                if let loginItemError = state.loginItemError {
-                    Text(loginItemError)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                }
-                Toggle(tr("Collapse when cursor leaves the island", "Сворачивать, когда курсор уходит с острова"), isOn: $collapseOnMouseExit)
-                Toggle(tr("Haptic feedback", "Тактильный отклик"), isOn: $hapticFeedback)
-            }
-
-            topRowSection
-
-            calendarSections
-
-            Section(tr("Event Alert", "Напоминание о событии")) {
-                Stepper(tr("Show \(eventAlertLead) min before start", "Показывать за \(eventAlertLead) мин до начала"), value: $eventAlertLead, in: 0...60)
-                Stepper(tr("Keep \(eventAlertTrail) min after start", "Держать \(eventAlertTrail) мин после начала"), value: $eventAlertTrail, in: 0...60)
-                Toggle(tr("Play a short sound when the alert appears", "Короткий звук при появлении напоминания"), isOn: $eventAlertSound)
-                TextField(tr("Google account for Meet", "Google-аккаунт для Meet"), text: $meetAccount, prompt: Text(tr("Browser default", "По умолчанию в браузере")))
-                Text(tr("The collapsed island shows a pulsing red dot beside the notch when a Schedule event is near. Hover the island and click × to dismiss it until the next event.", "Когда приближается событие из «Расписания», рядом с вырезом на свёрнутом острове мигает красная точка. Наведите курсор на остров и нажмите ×, чтобы скрыть её до следующего события."))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            batterySection
-
-            EcoFlowSettingsSection(batteries: batteries)
-
-            weatherSection
-
-            Section(tr("Refresh", "Обновление")) {
-                LabeledContent(tr("Last updated", "Обновлено")) {
-                    if let lastRefresh = calendars.lastRefresh {
-                        Text(lastRefresh, format: .dateTime.hour().minute().second())
-                    } else {
-                        Text("—")
-                    }
-                }
-                HStack {
-                    Text(tr("Calendars refresh every 5 minutes in the background.", "Календари обновляются в фоне каждые 5 минут."))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button(tr("Refresh Now", "Обновить сейчас")) { calendars.refresh() }
-                }
-            }
-
-            Section(tr("Updates", "Обновления приложения")) {
-                LabeledContent(tr("Version", "Версия"), value: "\(updates.version) (\(updates.shortCommit))")
-                LabeledContent(tr("Branch", "Ветка"), value: updates.branch)
-                if let lastChecked = updates.lastChecked {
-                    LabeledContent(tr("Last checked", "Последняя проверка")) {
-                        Text(lastChecked, format: .relative(presentation: .named))
-                    }
-                }
-                Toggle(tr("Check for updates automatically", "Проверять обновления автоматически"), isOn: $autoCheckUpdates)
-
-                statusRow
-
-                HStack {
-                    Button(tr("Check for Updates", "Проверить обновления")) {
-                        Task { await updates.check() }
-                    }
-                    .disabled(updates.isBusy)
-
-                    Spacer()
-
-                    Button(tr("Update & Restart", "Обновить и перезапустить")) {
-                        Task { await updates.performUpdate() }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!updates.isUpdateAvailable || updates.isBusy)
-                }
-
-                if !updates.log.isEmpty {
-                    DisclosureGroup(tr("Build log", "Лог сборки"), isExpanded: $state.showLog) {
-                        ScrollView {
-                            Text(updates.log)
-                                .font(.system(size: 10, design: .monospaced))
-                                .textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .frame(height: 140)
-                    }
-                }
-            }
-
-            Section {
-                HStack {
-                    Text(tr("Right-click the island for quick actions.", "Правый клик по острову — быстрые действия."))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button(tr("Quit Dynamic Island", "Завершить Dynamic Island"), role: .destructive) {
-                        NSApp.terminate(nil)
-                    }
-                }
+            switch tab {
+            case .general:
+                generalSection
+                topRowSection
+                quitSection
+            case .calendar:
+                calendarSections
+                eventAlertSection
+                refreshSection
+            case .devices:
+                batterySection
+                EcoFlowSettingsSection(batteries: batteries)
+            case .weather:
+                weatherSection
+            case .updates:
+                updatesSection
             }
         }
         .formStyle(.grouped)
         .id(language)
         .environment(\.locale, L10n.locale)
         .onChange(of: language) {
+            // Every tab sees the change; only one reacts.
+            guard tab == .general else { return }
             SettingsWindowController.shared.languageDidChange()
             calendars.refresh()
             weather.refresh()
         }
-        .frame(width: 520)
-        .frame(minHeight: 600)
+        .frame(width: Self.size.width, height: Self.size.height)
+    }
+
+    // MARK: - General
+
+    private var generalSection: some View {
+        Section {
+            Picker(tr("Language", "Язык"), selection: $language) {
+                ForEach(AppLanguage.allCases) { Text($0.title).tag($0.rawValue) }
+            }
+            Toggle(tr("Launch at login", "Запускать при входе в систему"), isOn: Binding(
+                get: { state.launchAtLogin },
+                set: { state.setLaunchAtLogin($0) }
+            ))
+            if let loginItemError = state.loginItemError {
+                Text(loginItemError)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+            Toggle(tr("Collapse when cursor leaves the island", "Сворачивать, когда курсор уходит с острова"), isOn: $collapseOnMouseExit)
+            Toggle(tr("Haptic feedback", "Тактильный отклик"), isOn: $hapticFeedback)
+        }
+    }
+
+    private var quitSection: some View {
+        Section {
+            HStack {
+                Text(tr("Right-click the island for quick actions.", "Правый клик по острову — быстрые действия."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button(tr("Quit Dynamic Island", "Завершить Dynamic Island"), role: .destructive) {
+                    NSApp.terminate(nil)
+                }
+            }
+        }
+    }
+
+    // MARK: - Calendar
+
+    private var eventAlertSection: some View {
+        Section(tr("Event Alert", "Напоминание о событии")) {
+            Stepper(tr("Show \(eventAlertLead) min before start", "Показывать за \(eventAlertLead) мин до начала"), value: $eventAlertLead, in: 0...60)
+            Stepper(tr("Keep \(eventAlertTrail) min after start", "Держать \(eventAlertTrail) мин после начала"), value: $eventAlertTrail, in: 0...60)
+            Toggle(tr("Play a short sound when the alert appears", "Короткий звук при появлении напоминания"), isOn: $eventAlertSound)
+            TextField(tr("Google account for Meet", "Google-аккаунт для Meet"), text: $meetAccount, prompt: Text(tr("Browser default", "По умолчанию в браузере")))
+            Text(tr("The collapsed island shows a pulsing red dot beside the notch when a Schedule event is near. Hover the island and click × to dismiss it until the next event.", "Когда приближается событие из «Расписания», рядом с вырезом на свёрнутом острове мигает красная точка. Наведите курсор на остров и нажмите ×, чтобы скрыть её до следующего события."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var refreshSection: some View {
+        Section {
+            LabeledContent(tr("Last updated", "Обновлено")) {
+                HStack(spacing: 8) {
+                    if let lastRefresh = calendars.lastRefresh {
+                        Text(lastRefresh, format: .dateTime.hour().minute().second())
+                    } else {
+                        Text("—")
+                    }
+                    Button(tr("Refresh Now", "Обновить сейчас")) { calendars.refresh() }
+                }
+            }
+            Text(tr("Calendars refresh every 5 minutes in the background.", "Календари обновляются в фоне каждые 5 минут."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: - Updates
+
+    private var updatesSection: some View {
+        Section {
+            LabeledContent(tr("Version", "Версия"), value: "\(updates.version) (\(updates.shortCommit))")
+            LabeledContent(tr("Branch", "Ветка"), value: updates.branch)
+            if let lastChecked = updates.lastChecked {
+                LabeledContent(tr("Last checked", "Последняя проверка")) {
+                    Text(lastChecked, format: .relative(presentation: .named))
+                }
+            }
+            Toggle(tr("Check for updates automatically", "Проверять обновления автоматически"), isOn: $autoCheckUpdates)
+
+            statusRow
+
+            HStack {
+                Button(tr("Check for Updates", "Проверить обновления")) {
+                    Task { await updates.check() }
+                }
+                .disabled(updates.isBusy)
+
+                Spacer()
+
+                Button(tr("Update & Restart", "Обновить и перезапустить")) {
+                    Task { await updates.performUpdate() }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(!updates.isUpdateAvailable || updates.isBusy)
+            }
+
+            if !updates.log.isEmpty {
+                DisclosureGroup(tr("Build log", "Лог сборки"), isExpanded: $state.showLog) {
+                    ScrollView {
+                        Text(updates.log)
+                            .font(.system(size: 10, design: .monospaced))
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(height: 140)
+                }
+            }
+        }
     }
 
     // MARK: - Island
@@ -214,7 +278,7 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var batterySection: some View {
-        Section(tr("Device Battery", "Заряд устройств")) {
+        Section(tr("Battery", "Заряд")) {
             Toggle(tr("Power saving mode", "Режим экономии"), isOn: $powerSaving)
             Text(tr("Battery levels are read only when the island expands, not in the background.", "Заряд читается только при раскрытии острова, а не в фоне."))
                 .font(.caption)
@@ -334,7 +398,7 @@ struct SettingsView: View {
     // MARK: - Weather
 
     private var weatherSection: some View {
-        Section(tr("Weather", "Погода")) {
+        Section {
             HStack {
                 TextField(tr("City", "Город"), text: $state.weatherCity, prompt: Text(tr("Current location", "Текущее местоположение")))
                     .onSubmit { weather.setCity(state.weatherCity) }
