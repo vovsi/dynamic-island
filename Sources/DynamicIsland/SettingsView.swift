@@ -13,7 +13,7 @@ final class SettingsWindowController {
     func languageDidChange() {
         guard let tabs else { return }
         for item in tabs.tabViewItems {
-            guard let tab = item.identifier as? SettingsTab else { continue }
+            guard let id = item.identifier as? String, let tab = SettingsTab(rawValue: id) else { continue }
             item.label = tab.title
         }
         window?.title = tabs.tabViewItems[tabs.selectedTabViewItemIndex].label
@@ -27,7 +27,7 @@ final class SettingsWindowController {
                 let host = NSHostingController(rootView: SettingsView(tab: tab))
                 host.sizingOptions = []
                 let item = NSTabViewItem(viewController: host)
-                item.identifier = tab
+                item.identifier = tab.rawValue
                 item.label = tab.title
                 item.image = NSImage(systemSymbolName: tab.symbol, accessibilityDescription: nil)
                 tabs.addTabViewItem(item)
