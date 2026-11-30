@@ -23,6 +23,7 @@ final class SettingsWindowController {
         for item in tabs.tabViewItems {
             guard let id = item.identifier as? String, let tab = SettingsTab(rawValue: id) else { continue }
             item.label = tab.title
+            item.viewController?.title = tab.title
         }
         window?.title = tabs.tabViewItems[tabs.selectedTabViewItemIndex].label
     }
@@ -34,6 +35,7 @@ final class SettingsWindowController {
             for tab in SettingsTab.allCases {
                 let host = NSHostingController(rootView: SettingsView(tab: tab))
                 host.sizingOptions = []
+                host.title = tab.title
                 let item = NSTabViewItem(viewController: host)
                 item.identifier = tab.rawValue
                 item.label = tab.title
