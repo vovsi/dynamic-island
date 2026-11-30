@@ -475,6 +475,19 @@ private struct ScheduleRow: View {
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.white.opacity(0.9))
                 .lineLimit(1)
+            if let meetURL = event.meetURL, !event.hasEnded(at: now) {
+                Button { NSWorkspace.shared.open(AppSettings.meetURLWithAccount(meetURL)) } label: {
+                    Image(systemName: "video.fill")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .frame(height: 16)
+                        .background(Capsule().fill(Color(red: 0.12, green: 0.45, blue: 0.95)))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .hoverHint(tr("Join Meet", "Перейти в Meet"))
+            }
             Spacer(minLength: 4)
             badge
         }
