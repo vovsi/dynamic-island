@@ -127,7 +127,7 @@ private struct EventAlertIndicator: View {
 
             Spacer(minLength: 0)
 
-            ZStack(alignment: .trailing) {
+            ZStack {
                 if isHovering {
                     Button(action: onDismiss) {
                         Image(systemName: "xmark.circle.fill")
@@ -151,7 +151,7 @@ private struct EventAlertIndicator: View {
                     .transition(.opacity)
                 }
             }
-            .frame(width: sideWidth, alignment: .trailing)
+            .frame(width: sideWidth, alignment: isHovering ? .trailing : .center)
         }
         .font(.system(size: 13, weight: .semibold))
         .padding(.horizontal, inset)
