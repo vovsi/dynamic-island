@@ -100,7 +100,7 @@ private struct EventAlertIndicator: View {
             ZStack(alignment: .leading) {
                 if isHovering, let meetURL {
                     Button {
-                        NSWorkspace.shared.open(meetURL)
+                        NSWorkspace.shared.open(AppSettings.meetURLWithAccount(meetURL))
                         onDismiss()
                     } label: {
                         HStack(spacing: 5) {

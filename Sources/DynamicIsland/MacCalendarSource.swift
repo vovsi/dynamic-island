@@ -127,7 +127,7 @@ final class MacCalendarSource {
         )
     }
 
-    private static let meetRegex = try? NSRegularExpression(pattern: #"https://meet\.google\.com/[A-Za-z0-9?=&_/.-]+"#)
+    private static let meetRegex = try? NSRegularExpression(pattern: #"https://meet\.google\.com/(?:[a-z]{3}-[a-z]{4}-[a-z]{3}|lookup/[A-Za-z0-9_-]+)"#)
 
     private static func meetURL(in event: EKEvent) -> URL? {
         let texts = [event.url?.absoluteString, event.location, event.notes].compactMap { $0 }

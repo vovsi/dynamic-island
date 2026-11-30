@@ -18,6 +18,7 @@ enum AppSettings {
     static let languageKey = "language"
     static let topRowScaleKey = "topRowScale"
     static let powerSavingKey = "powerSaving"
+    static let meetAccountKey = "meetAccountEmail"
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
@@ -36,6 +37,20 @@ enum AppSettings {
             topRowScaleKey: defaultTopRowScale,
             powerSavingKey: false,
         ])
+    }
+
+    /// Google account the Meet link is opened with (empty — the browser's default account).
+    static var meetAccount: String {
+        (UserDefaults.standard.string(forKey: meetAccountKey) ?? "").trimmingCharacters(in: .whitespaces)
+    }
+
+    static func meetURLWithAccount(_ url: URL) -> URL {
+        let account = meetAccount
+        guard !account.isEmpty, var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        var items = (parts.queryItems ?? []).filter { $0.name != "authuser" }
+        items.append(URLQueryItem(name: "authuser", value: account))
+        parts.queryItems = items
+        return parts.url ?? url
     }
 
     static var collapseOnMouseExit: Bool { UserDefaults.standard.bool(forKey: collapseOnMouseExitKey) }

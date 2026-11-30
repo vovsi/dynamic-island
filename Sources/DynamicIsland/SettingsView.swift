@@ -48,6 +48,7 @@ struct SettingsView: View {
     @AppStorage(AppSettings.eventAlertLeadKey) private var eventAlertLead = 5
     @AppStorage(AppSettings.eventAlertTrailKey) private var eventAlertTrail = 5
     @AppStorage(AppSettings.eventAlertSoundKey) private var eventAlertSound = true
+    @AppStorage(AppSettings.meetAccountKey) private var meetAccount = ""
     @AppStorage(AppSettings.powerSavingKey) private var powerSaving = false
     @AppStorage(AppSettings.lowBatteryAlertKey) private var lowBatteryAlert = true
     @AppStorage(AppSettings.lowBatteryThresholdKey) private var lowBatteryThreshold = 20
@@ -85,6 +86,7 @@ struct SettingsView: View {
                 Stepper(tr("Show \(eventAlertLead) min before start", "Показывать за \(eventAlertLead) мин до начала"), value: $eventAlertLead, in: 0...60)
                 Stepper(tr("Keep \(eventAlertTrail) min after start", "Держать \(eventAlertTrail) мин после начала"), value: $eventAlertTrail, in: 0...60)
                 Toggle(tr("Play a short sound when the alert appears", "Короткий звук при появлении напоминания"), isOn: $eventAlertSound)
+                TextField(tr("Google account for Meet", "Google-аккаунт для Meet"), text: $meetAccount, prompt: Text(tr("Browser default", "По умолчанию в браузере")))
                 Text(tr("The collapsed island shows a pulsing red dot beside the notch when a Schedule event is near. Hover the island and click × to dismiss it until the next event.", "Когда приближается событие из «Расписания», рядом с вырезом на свёрнутом острове мигает красная точка. Наведите курсор на остров и нажмите ×, чтобы скрыть её до следующего события."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
