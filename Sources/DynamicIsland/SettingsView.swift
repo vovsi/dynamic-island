@@ -187,6 +187,10 @@ struct SettingsView: View {
             Text(tr("The collapsed island shows a pulsing red dot beside the notch when a Schedule event is near. Hover the island and click × to dismiss it until the next event.", "Когда приближается событие из «Расписания», рядом с вырезом на свёрнутом острове мигает красная точка. Наведите курсор на остров и нажмите ×, чтобы скрыть её до следующего события."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            Text(tr("Join button: a Google Meet link is found automatically. For other services (Zoom, Teams, a doctor's portal…) put the link in square brackets in the event description, e.g. [https://zoom.us/j/123].", "Кнопка «Перейти»: ссылка Google Meet находится автоматически. Для других сервисов (Zoom, Teams, сайт клиники…) укажите ссылку в квадратных скобках в описании события, например [https://zoom.us/j/123]."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
         }
     }
 
