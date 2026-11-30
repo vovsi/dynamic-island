@@ -26,6 +26,10 @@ final class CalendarStore: ObservableObject {
     @Published private(set) var schedule: [DayEvent] = []
     @Published private(set) var calendars: [CalendarOption] = []
     @Published private(set) var lastRefresh: Date?
+    /// Day both cards show, relative to today (0 = today); `events`/`schedule` always stay today's.
+    @Published private(set) var dayOffset = 0
+    @Published private(set) var shownEvents: [DayEvent] = []
+    @Published private(set) var shownSchedule: [DayEvent] = []
 
     private let source = MacCalendarSource()
     private var timer: Timer?
@@ -33,6 +37,7 @@ final class CalendarStore: ObservableObject {
     private var scheduleEvents: [DayEvent] = []
     private var reminders: [DayEvent] = []
     private var remindersTask: Task<Void, Never>?
+    private var shownRemindersTask: Task<Void, Never>?
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
 
     var hasScheduleCalendars: Bool { calendars.contains { $0.block == .schedule } }
@@ -85,6 +90,8 @@ final class CalendarStore: ObservableObject {
             reminders = []
             schedule = []
             calendars = []
+            shownEvents = []
+            shownSchedule = []
             return
         }
 
@@ -113,6 +120,7 @@ final class CalendarStore: ObservableObject {
         scheduleEvents = all.filter { blocks[$0.calendarID] == .schedule }
         mergeSchedule()
         lastRefresh = Date()
+        loadShownDay()
 
         remindersTask?.cancel()
         remindersTask = Task {
@@ -125,6 +133,50 @@ final class CalendarStore: ObservableObject {
 
     private func mergeSchedule() {
         schedule = (scheduleEvents + reminders).sorted(by: DayEvent.order)
+        if dayOffset == 0 { shownSchedule = schedule }
+    }
+
+    // MARK: - Day browsing
+
+    func shiftDay(by delta: Int) {
+        setDayOffset(dayOffset + delta)
+    }
+
+    func setDayOffset(_ offset: Int) {
+        dayOffset = offset
+        loadShownDay()
+    }
+
+    /// Back to today, e.g. when the island collapses.
+    func resetDay() {
+        if dayOffset != 0 { setDayOffset(0) }
+    }
+
+    private func loadShownDay() {
+        let offset = dayOffset
+        shownRemindersTask?.cancel()
+        guard access == .ready else { return }
+        guard offset != 0 else {
+            shownEvents = events
+            shownSchedule = schedule
+            return
+        }
+
+        let blocks = Dictionary(uniqueKeysWithValues: calendars.map { ($0.id, $0.block) })
+        let range = DayEvent.dayRange(offset: offset)
+        let all = source.events(
+            from: range.start,
+            to: range.end,
+            calendarIDs: Set(calendars.filter { $0.block != .hidden }.map(\.id))
+        )
+        let daySchedule = all.filter { blocks[$0.calendarID] == .schedule }
+        shownEvents = all.filter { blocks[$0.calendarID] == .events }
+        shownSchedule = daySchedule.sorted(by: DayEvent.order)
+        shownRemindersTask = Task {
+            let dayReminders = await source.reminders(from: range.start, to: range.end)
+            guard !Task.isCancelled, dayOffset == offset else { return }
+            shownSchedule = (daySchedule + dayReminders).sorted(by: DayEvent.order)
+        }
     }
 
     // MARK: - Actions

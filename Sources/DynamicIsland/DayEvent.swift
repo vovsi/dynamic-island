@@ -24,8 +24,14 @@ struct DayEvent: Identifiable, Equatable {
     }
 
     static func todayRange(now: Date = Date()) -> (start: Date, end: Date) {
+        dayRange(offset: 0, now: now)
+    }
+
+    /// Day `offset` days from today (negative = past).
+    static func dayRange(offset: Int, now: Date = Date()) -> (start: Date, end: Date) {
         let calendar = Calendar.current
-        let start = calendar.startOfDay(for: now)
+        let today = calendar.startOfDay(for: now)
+        let start = calendar.date(byAdding: .day, value: offset, to: today) ?? today
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
         return (start, end)
     }

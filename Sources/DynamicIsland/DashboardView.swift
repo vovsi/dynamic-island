@@ -28,6 +28,7 @@ struct DashboardView: View {
     private var scale: CGFloat { AppSettings.clampedTopRowScale(topRowScale) }
     private var weatherHeight: CGFloat { rowHeight }
     private let cardSpacing: CGFloat = 10
+    private let daySwitcherHeight: CGFloat = 16
     private var badgeGap: CGFloat { IslandViewModel.topRowGap }
     /// The pill asks for exactly what its icon and reading need, so the reading itself is
     /// never the thing that gets ellipsized, and badges keep the rest.
@@ -62,6 +63,9 @@ struct DashboardView: View {
         ZStack(alignment: .topLeading) {
             VStack(spacing: cardSpacing) {
                 header
+                DaySwitcher(store: store)
+                    .frame(height: daySwitcherHeight)
+                    .padding(.vertical, -cardSpacing / 2)
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     HStack(alignment: .top, spacing: cardSpacing) {
                         EventsCard(store: store, now: context.date, onOpenSettings: onOpenSettings)
@@ -104,6 +108,7 @@ struct DashboardView: View {
                     .transition(.scale(scale: 0.92, anchor: .topTrailing).combined(with: .opacity))
             }
         }
+        .onDisappear { store.resetDay() }
         .onPreferenceChange(WeatherFrameKey.self) { frame in
             MainActor.assumeIsolated { onWeatherFrame(frame) }
         }
@@ -279,12 +284,15 @@ private struct EventsCard: View {
         Card(title: CalendarBlock.events.title, icon: "calendar", tint: .red, onTap: { openApp(bundleID: "com.apple.iCal") }) {
             if let placeholder = AccessPlaceholder(store: store, onOpenSettings: onOpenSettings) {
                 placeholder
-            } else if store.events.isEmpty {
-                Placeholder(text: tr("No events today.", "Сегодня событий нет."))
+            } else if store.shownEvents.isEmpty {
+                Placeholder(text: store.dayOffset == 0
+                    ? tr("No events today.", "Сегодня событий нет.")
+                    : tr("No events this day.", "В этот день событий нет."))
             } else {
-                EventList(events: store.events, now: now) { event in
+                EventList(events: store.shownEvents, now: now) { event in
                     EventRow(event: event, now: now)
                 }
+                .id(store.dayOffset)
             }
         }
     }
@@ -295,23 +303,79 @@ private struct ScheduleCard: View {
     let now: Date
     let onOpenSettings: () -> Void
 
+    private var offset: Int { store.dayOffset }
+
     var body: some View {
         Card(title: CalendarBlock.schedule.title, icon: "clock", tint: .blue, onTap: { openApp(bundleID: "com.apple.reminders") }) {
             if let placeholder = AccessPlaceholder(store: store, onOpenSettings: onOpenSettings) {
                 placeholder
-            } else if store.schedule.isEmpty {
+            } else if store.shownSchedule.isEmpty {
                 if store.hasScheduleCalendars {
-                    Placeholder(text: tr("Nothing scheduled today.", "На сегодня ничего не запланировано."))
+                    Placeholder(text: offset == 0
+                        ? tr("Nothing scheduled today.", "На сегодня ничего не запланировано.")
+                        : tr("Nothing scheduled this day.", "На этот день ничего не запланировано."))
                 } else {
                     Placeholder(text: tr("Connect your Google account.", "Подключите аккаунт Google."), action: tr("Connect", "Подключить"), perform: store.openInternetAccounts)
                 }
             } else {
-                let next = store.schedule.first { !$0.isAllDay && $0.start > now }?.id
-                EventList(events: store.schedule, now: now) { event in
+                let next = offset == 0 ? store.shownSchedule.first { !$0.isAllDay && $0.start > now }?.id : nil
+                EventList(events: store.shownSchedule, now: now) { event in
                     ScheduleRow(event: event, now: now, isNext: event.id == next)
                 }
+                .id(offset)
             }
         }
+    }
+}
+
+/// ‹ day › under the notch: picks the day both cards show; the label returns to today.
+private struct DaySwitcher: View {
+    @ObservedObject var store: CalendarStore
+
+    private var offset: Int { store.dayOffset }
+
+    var body: some View {
+        if store.access == .ready {
+            HStack(spacing: 4) {
+                arrow("chevron.left", delta: -1, hint: tr("Previous day", "Предыдущий день"))
+                Button { store.setDayOffset(0) } label: {
+                    Text(label)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(offset == 0 ? 0.55 : 0.9))
+                        .lineLimit(1)
+                        .fixedSize()
+                        .frame(minWidth: 72)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(offset == 0)
+                arrow("chevron.right", delta: 1, hint: tr("Next day", "Следующий день"))
+            }
+        }
+    }
+
+    private var label: String {
+        switch offset {
+        case 0: return tr("Today", "Сегодня")
+        case -1: return tr("Yesterday", "Вчера")
+        case 1: return tr("Tomorrow", "Завтра")
+        default:
+            let day = DayEvent.dayRange(offset: offset).start
+            return day.formatted(Date.FormatStyle(locale: L10n.locale).weekday(.abbreviated).day().month(.abbreviated))
+        }
+    }
+
+    private func arrow(_ icon: String, delta: Int, hint: String) -> some View {
+        Button { store.shiftDay(by: delta) } label: {
+            Image(systemName: icon)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.white.opacity(0.7))
+                .frame(width: 22, height: 16)
+                .background(Capsule().fill(.white.opacity(0.1)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .hoverHint(hint)
     }
 }
 
