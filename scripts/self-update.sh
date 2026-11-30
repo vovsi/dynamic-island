@@ -15,14 +15,14 @@ build)
     src="$4"
 
     if [ -d "$src/.git" ]; then
-        echo "Fetching $branch…"
+        echo "Fetching ${branch}…"
         git -C "$src" remote set-url origin "$repo"
         git -C "$src" fetch --prune origin "$branch"
         git -C "$src" checkout -B "$branch" "origin/$branch"
         git -C "$src" reset --hard "origin/$branch"
         git -C "$src" clean -fdx -e .build
     else
-        echo "Cloning $repo…"
+        echo "Cloning ${repo}…"
         rm -rf "$src"
         mkdir -p "$(dirname "$src")"
         git clone --branch "$branch" "$repo" "$src"

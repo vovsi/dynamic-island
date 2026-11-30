@@ -2,12 +2,20 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 
+/// Keeps the window title in sync with the selected tab.
+final class SettingsTabViewController: NSTabViewController {
+    override func tabView(_ tabView: NSTabView, didSelect tabViewItem: NSTabViewItem?) {
+        super.tabView(tabView, didSelect: tabViewItem)
+        view.window?.title = tabViewItem?.label ?? ""
+    }
+}
+
 @MainActor
 final class SettingsWindowController {
     static let shared = SettingsWindowController()
 
     private var window: NSWindow?
-    private var tabs: NSTabViewController?
+    private var tabs: SettingsTabViewController?
 
     /// Re-labels the tabs after the language changes.
     func languageDidChange() {
@@ -21,7 +29,7 @@ final class SettingsWindowController {
 
     func show() {
         if window == nil {
-            let tabs = NSTabViewController()
+            let tabs = SettingsTabViewController()
             tabs.tabStyle = .toolbar
             for tab in SettingsTab.allCases {
                 let host = NSHostingController(rootView: SettingsView(tab: tab))
@@ -38,6 +46,7 @@ final class SettingsWindowController {
             window.toolbarStyle = .preference
             window.isReleasedWhenClosed = false
             window.setContentSize(SettingsView.size)
+            window.title = tabs.tabViewItems.first?.label ?? ""
             window.center()
             self.window = window
             self.tabs = tabs
