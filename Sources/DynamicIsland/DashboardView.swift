@@ -538,7 +538,7 @@ private struct ScheduleRow: View {
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.white.opacity(0.9))
                 .lineLimit(1)
-            if let meetURL = event.meetURL, !event.hasEnded(at: now) {
+            if let meetURL = event.meetURL, isJoinable {
                 Button { NSWorkspace.shared.open(AppSettings.meetURLWithAccount(meetURL)) } label: {
                     Text(tr("Join", "Перейти"))
                         .font(.system(size: 9, weight: .semibold))
@@ -566,6 +566,14 @@ private struct ScheduleRow: View {
     }
 
     private var isOngoing: Bool { !event.isAllDay && event.isOngoing(at: now) }
+
+    /// Join button shows from `eventAlertLead` minutes before the start until the event ends.
+    private var isJoinable: Bool {
+        guard !event.hasEnded(at: now) else { return false }
+        if event.isAllDay { return true }
+        let lead = TimeInterval(max(AppSettings.eventAlertLead, 0) * 60)
+        return now >= event.start.addingTimeInterval(-lead)
+    }
 
     /// Calendar events get a color bar, reminders an empty checkbox circle.
     @ViewBuilder
