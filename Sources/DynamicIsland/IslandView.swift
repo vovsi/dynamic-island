@@ -202,17 +202,49 @@ private struct LowBatteryIndicator: View {
     }
 }
 
-/// Red dot that breathes once every 1.6 s.
+/// Red dot that breathes once every 1.6 s. The breathing is a Core Animation layer animation, run by
+/// the render server: a SwiftUI timeline would re-render the view 30 times a second for as long as an
+/// alert is up, which can be hours for a low accessory battery. In power saving mode the dot holds still.
 private struct PulsingDot: View {
-    private static let period: TimeInterval = 1.6
+    @AppStorage(AppSettings.powerSavingKey) private var powerSaving = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
-            let phase = context.date.timeIntervalSinceReferenceDate / Self.period * 2 * .pi
-            Circle()
-                .fill(Color.red)
-                .frame(width: 8, height: 8)
-                .opacity(0.3 + 0.7 * (0.5 + 0.5 * sin(phase)))
+        PulsingDotLayerView(animated: !powerSaving)
+            .frame(width: 8, height: 8)
+    }
+}
+
+private struct PulsingDotLayerView: NSViewRepresentable {
+    private static let period: CFTimeInterval = 1.6
+    private static let animationKey = "breathe"
+
+    let animated: Bool
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        view.wantsLayer = true
+        let layer = view.layer!
+        layer.backgroundColor = NSColor.systemRed.cgColor
+        layer.cornerRadius = 4
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        guard let layer = view.layer else { return }
+        let running = layer.animation(forKey: Self.animationKey) != nil
+        guard animated != running else { return }
+        if animated {
+            let breathe = CABasicAnimation(keyPath: "opacity")
+            breathe.fromValue = 1.0
+            breathe.toValue = 0.3
+            breathe.duration = Self.period / 2
+            breathe.autoreverses = true
+            breathe.repeatCount = .infinity
+            breathe.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            breathe.isRemovedOnCompletion = false
+            layer.add(breathe, forKey: Self.animationKey)
+        } else {
+            layer.removeAnimation(forKey: Self.animationKey)
         }
     }
 }
