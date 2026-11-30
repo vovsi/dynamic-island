@@ -337,7 +337,7 @@ private struct DaySwitcher: View {
     var body: some View {
         if store.access == .ready {
             HStack(spacing: 4) {
-                arrow("chevron.left", delta: -1, hint: tr("Previous day", "Предыдущий день"))
+                arrow("chevron.left", delta: -1)
                 Button { store.setDayOffset(0) } label: {
                     Text(label)
                         .font(.system(size: 10, weight: .semibold))
@@ -349,7 +349,7 @@ private struct DaySwitcher: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(offset == 0)
-                arrow("chevron.right", delta: 1, hint: tr("Next day", "Следующий день"))
+                arrow("chevron.right", delta: 1)
             }
         }
     }
@@ -365,7 +365,7 @@ private struct DaySwitcher: View {
         }
     }
 
-    private func arrow(_ icon: String, delta: Int, hint: String) -> some View {
+    private func arrow(_ icon: String, delta: Int) -> some View {
         Button { store.shiftDay(by: delta) } label: {
             Image(systemName: icon)
                 .font(.system(size: 9, weight: .bold))
@@ -375,7 +375,6 @@ private struct DaySwitcher: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .hoverHint(hint)
     }
 }
 
