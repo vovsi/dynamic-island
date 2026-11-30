@@ -117,6 +117,7 @@ private struct EventAlertIndicator: View {
                         .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
+                    .padding(.leading, 10)
                     .transition(.opacity)
                 } else {
                     PulsingDot()
