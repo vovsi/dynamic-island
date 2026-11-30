@@ -477,8 +477,10 @@ private struct ScheduleRow: View {
                 .lineLimit(1)
             if let meetURL = event.meetURL, !event.hasEnded(at: now) {
                 Button { NSWorkspace.shared.open(AppSettings.meetURLWithAccount(meetURL)) } label: {
-                    Image(systemName: "video.fill")
+                    Text(tr("Join", "Перейти"))
                         .font(.system(size: 9, weight: .semibold))
+                        .lineLimit(1)
+                        .fixedSize()
                         .foregroundStyle(.white)
                         .padding(.horizontal, 7)
                         .frame(height: 16)
