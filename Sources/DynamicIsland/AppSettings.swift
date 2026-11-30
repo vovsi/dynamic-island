@@ -101,7 +101,7 @@ enum AppSettings {
     // MARK: - EcoFlow
 
     /// Charge of an EcoFlow power station, read from the EcoFlow IoT Open Platform.
-    /// The two API keys live in the Keychain, never in `UserDefaults`.
+    /// The two API keys live in the secrets file (see `Secrets`), never in `UserDefaults`.
     static var ecoFlowEnabled: Bool { UserDefaults.standard.bool(forKey: ecoFlowEnabledKey) }
 
     static let ecoFlowAccessKeyAccount = "ecoflow.accessKey"
@@ -123,15 +123,15 @@ enum AppSettings {
         set { UserDefaults.standard.set(newValue.rawValue, forKey: ecoFlowRegionKey) }
     }
 
-    /// Whether both API keys are already in the Keychain.
+    /// Whether both API keys are already stored.
     static var ecoFlowConfigKeysStored: Bool {
-        Keychain.has(ecoFlowAccessKeyAccount) && Keychain.has(ecoFlowSecretKeyAccount)
+        Secrets.has(ecoFlowAccessKeyAccount) && Secrets.has(ecoFlowSecretKeyAccount)
     }
 
     /// Everything a poll needs, or `nil` while any of it is missing.
     static var ecoFlowConfig: EcoFlowService.Config? {
-        guard let accessKey = Keychain.string(ecoFlowAccessKeyAccount),
-              let secretKey = Keychain.string(ecoFlowSecretKeyAccount)
+        guard let accessKey = Secrets.string(ecoFlowAccessKeyAccount),
+              let secretKey = Secrets.string(ecoFlowSecretKeyAccount)
         else { return nil }
         let serial = ecoFlowSerial
         guard !serial.isEmpty else { return nil }

@@ -56,7 +56,7 @@ The charge of an EcoFlow station (DELTA 2 and the rest) is read from the EcoFlow
 2. Settings → EcoFlow → **Show the charge of an EcoFlow power station**, pick the region of that account (Europe or Global — a key from the other region is rejected with error 8513), paste both keys.
 3. **Find** lists the stations on the account; pick one and **Save**.
 
-The keys are kept in the Keychain, never in `UserDefaults` or in the repository. The station is polled every 5 minutes (`GET /iot-open/sign/device/quota/all`, signed with HMAC-SHA256); the level is `bms_emsStatus.lcdShowSoc`, with the BMS values as a fallback.
+The keys are kept in `~/Library/Application Support/DynamicIsland/secrets.json` (`0600`), never in `UserDefaults` or in the repository. The station is polled every 5 minutes (`GET /iot-open/sign/device/quota/all`, signed with HMAC-SHA256); the level is `bms_emsStatus.lcdShowSoc`, with the BMS values as a fallback.
 
 ## Local config and secrets
 
@@ -75,6 +75,6 @@ Settings → Updates → **Check for Updates** compares the commit the app was b
 - `Sources/DynamicIsland/MacCalendarSource.swift` — EventKit.
 - `Sources/DynamicIsland/WeatherStore.swift`, `WeatherView.swift` — Open-Meteo weather and the weather block.
 - `Sources/DynamicIsland/DeviceBatteryStore.swift`, `DeviceBattery.swift`, `DeviceBatteryView.swift` — accessory, iPhone and power-station battery levels, badges and the low-battery alert.
-- `Sources/DynamicIsland/EcoFlowClient.swift`, `EcoFlowService.swift`, `EcoFlowSettingsView.swift`, `Keychain.swift` — signed EcoFlow cloud calls, the cached reading and its settings.
+- `Sources/DynamicIsland/EcoFlowClient.swift`, `EcoFlowService.swift`, `EcoFlowSettingsView.swift`, `Secrets.swift` — signed EcoFlow cloud calls, the cached reading and its settings.
 - `Sources/DynamicIsland/UpdateManager.swift`, `scripts/self-update.sh` — git‑based updater.
 - `Sources/DynamicIsland/SettingsView.swift` — settings window.

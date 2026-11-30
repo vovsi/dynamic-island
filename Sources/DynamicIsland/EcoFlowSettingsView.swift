@@ -1,10 +1,10 @@
 import SwiftUI
 
 /// Settings for the EcoFlow power station: the two API keys from the EcoFlow developer portal
-/// (kept in the Keychain) and the serial number of the station to watch.
+/// (kept in the secrets file) and the serial number of the station to watch.
 @MainActor
 final class EcoFlowSettingsModel: ObservableObject {
-    /// Typed in now; empty means "keep whatever is already in the Keychain".
+    /// Typed in now; empty means "keep whatever is already stored".
     @Published var accessKey = ""
     @Published var secretKey = ""
     @Published var serial = AppSettings.ecoFlowSerial
@@ -20,10 +20,10 @@ final class EcoFlowSettingsModel: ObservableObject {
             && !serial.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// Stores the keys in the Keychain, the rest in `UserDefaults`, and polls the station right away.
+    /// Stores the keys in the secrets file, the rest in `UserDefaults`, and polls the station right away.
     func save() {
-        if !accessKey.isEmpty { Keychain.set(accessKey, account: AppSettings.ecoFlowAccessKeyAccount) }
-        if !secretKey.isEmpty { Keychain.set(secretKey, account: AppSettings.ecoFlowSecretKeyAccount) }
+        if !accessKey.isEmpty { Secrets.set(accessKey, account: AppSettings.ecoFlowAccessKeyAccount) }
+        if !secretKey.isEmpty { Secrets.set(secretKey, account: AppSettings.ecoFlowSecretKeyAccount) }
         accessKey = ""
         secretKey = ""
         hasKeys = AppSettings.ecoFlowConfigKeysStored
@@ -37,8 +37,8 @@ final class EcoFlowSettingsModel: ObservableObject {
 
     /// Forgets the keys; the serial number and the name stay.
     func clearKeys() {
-        Keychain.set("", account: AppSettings.ecoFlowAccessKeyAccount)
-        Keychain.set("", account: AppSettings.ecoFlowSecretKeyAccount)
+        Secrets.set("", account: AppSettings.ecoFlowAccessKeyAccount)
+        Secrets.set("", account: AppSettings.ecoFlowSecretKeyAccount)
         accessKey = ""
         secretKey = ""
         devices = []
@@ -57,8 +57,8 @@ final class EcoFlowSettingsModel: ObservableObject {
     func loadDevices() {
         guard !isLoading else { return }
         // Keys typed just now win, so the list can be tried before saving them.
-        let access = accessKey.isEmpty ? Keychain.string(AppSettings.ecoFlowAccessKeyAccount) : accessKey
-        let secret = secretKey.isEmpty ? Keychain.string(AppSettings.ecoFlowSecretKeyAccount) : secretKey
+        let access = accessKey.isEmpty ? Secrets.string(AppSettings.ecoFlowAccessKeyAccount) : accessKey
+        let secret = secretKey.isEmpty ? Secrets.string(AppSettings.ecoFlowSecretKeyAccount) : secretKey
         guard let access, let secret else {
             error = tr("Enter both keys first.", "Сначала введите оба ключа.")
             return
@@ -142,8 +142,8 @@ struct EcoFlowSettingsSection: View {
                 statusRow
 
                 Text(tr(
-                    "Create an access key and a secret key at developer.ecoflow.com (the account the station is registered to), pick the matching region, then press Find to choose the station. The keys are kept in the Keychain; the charge is refreshed every 5 minutes.",
-                    "Создайте access key и secret key на developer.ecoflow.com (в том аккаунте, где зарегистрирована станция), выберите тот же регион и нажмите «Найти», чтобы выбрать станцию. Ключи хранятся в Связке ключей, заряд обновляется каждые 5 минут."
+                    "Create an access key and a secret key at developer.ecoflow.com (the account the station is registered to), pick the matching region, then press Find to choose the station. The keys are kept locally in a private file; the charge is refreshed every 5 minutes.",
+                    "Создайте access key и secret key на developer.ecoflow.com (в том аккаунте, где зарегистрирована станция), выберите тот же регион и нажмите «Найти», чтобы выбрать станцию. Ключи хранятся локально в закрытом файле, заряд обновляется каждые 5 минут."
                 ))
                 .font(.caption)
                 .foregroundStyle(.secondary)
