@@ -488,7 +488,7 @@ private struct ScheduleRow: View {
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .hoverHint(tr("Join Meet", "Перейти в Meet"))
+                .hoverHint(AppSettings.isGoogleMeet(meetURL) ? tr("Join Meet", "Перейти в Meet") : (meetURL.host ?? tr("Open link", "Открыть ссылку")))
             }
             Spacer(minLength: 4)
             badge

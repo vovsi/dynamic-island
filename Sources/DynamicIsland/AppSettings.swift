@@ -44,9 +44,11 @@ enum AppSettings {
         (UserDefaults.standard.string(forKey: meetAccountKey) ?? "").trimmingCharacters(in: .whitespaces)
     }
 
+    static func isGoogleMeet(_ url: URL) -> Bool { url.host?.lowercased() == "meet.google.com" }
+
     static func meetURLWithAccount(_ url: URL) -> URL {
         let account = meetAccount
-        guard !account.isEmpty, var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        guard !account.isEmpty, isGoogleMeet(url), var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
         var items = (parts.queryItems ?? []).filter { $0.name != "authuser" }
         items.append(URLQueryItem(name: "authuser", value: account))
         parts.queryItems = items

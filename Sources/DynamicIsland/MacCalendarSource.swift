@@ -139,7 +139,17 @@ final class MacCalendarSource {
                 return url
             }
         }
-        return nil
+        return bracketedURL(in: event.notes)
+    }
+
+    /// Any meeting link written in square brackets in the description: `[https://…]`.
+    private static let bracketedLinkRegex = try? NSRegularExpression(pattern: #"\[\s*(?:<a\b[^>]*>\s*)?(https?://[^\s\]<>]+)"#, options: .caseInsensitive)
+
+    private static func bracketedURL(in notes: String?) -> URL? {
+        guard let notes,
+              let match = bracketedLinkRegex?.firstMatch(in: notes, range: NSRange(notes.startIndex..., in: notes)),
+              let r = Range(match.range(at: 1), in: notes) else { return nil }
+        return URL(string: String(notes[r]))
     }
 
     private static func isDeclined(_ event: EKEvent) -> Bool {

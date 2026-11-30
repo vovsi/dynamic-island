@@ -105,7 +105,7 @@ private struct EventAlertIndicator: View {
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: "video.fill")
-                            Text(tr("Join Meet", "Перейти в Meet"))
+                            Text(AppSettings.isGoogleMeet(meetURL) ? tr("Join Meet", "Перейти в Meet") : tr("Join", "Перейти"))
                                 .lineLimit(1)
                                 .fixedSize()
                         }
