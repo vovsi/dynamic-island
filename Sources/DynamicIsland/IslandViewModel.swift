@@ -18,6 +18,8 @@ final class IslandViewModel: ObservableObject {
     @Published var hasEventAlert = false
     /// Start of the event the alert counts down to.
     @Published var eventAlertStart: Date?
+    /// Google Meet link of the event the alert counts down to, if it has one.
+    @Published var eventAlertMeetURL: URL?
     /// Accessory that is low on battery and not charging: shown beside the collapsed notch until it charges.
     @Published var batteryAlert: DeviceBattery?
 
@@ -41,11 +43,18 @@ final class IslandViewModel: ObservableObject {
     static let hoverGrowth = CGSize(width: 18, height: 4)
     /// Width added on each side of the collapsed notch for an alert (dot / countdown / battery badge).
     static let alertSideWidth: CGFloat = 46
+    /// Extra width on each side while hovering an alert that has a Meet link ("Join Meet" button).
+    static let meetExtraSideWidth: CGFloat = 90
     /// Corner radius of the expanded island, and the inset its content keeps from the edges.
     static let expandedTopRadius: CGFloat = 14
     static let expandedInset: CGFloat = expandedTopRadius + 18
     /// Gap between battery badges, as a share of their size.
     static let badgeSpacingRatio: CGFloat = 0.22
+
+    /// Collapsed island under the cursor with an event alert that has a Meet link.
+    var showsMeetButton: Bool {
+        state == .collapsed && isHovering && hasEventAlert && eventAlertMeetURL != nil
+    }
 
     var isExpanded: Bool { state == .expanded }
 
@@ -106,7 +115,8 @@ final class IslandViewModel: ObservableObject {
     }
 
     var collapsedSize: CGSize {
-        let alert = (hasEventAlert || batteryAlert != nil) ? 2 * Self.alertSideWidth : 0
+        var alert = (hasEventAlert || batteryAlert != nil) ? 2 * Self.alertSideWidth : 0
+        if showsMeetButton { alert += 2 * Self.meetExtraSideWidth }
         return CGSize(width: notch.size.width + 2 * 6 + alert, height: notch.size.height)
     }
 

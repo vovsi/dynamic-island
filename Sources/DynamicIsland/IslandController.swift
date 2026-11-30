@@ -221,6 +221,8 @@ final class IslandController {
         let upcoming = pendingEvents.filter { $0.start > now }.map(\.start).min()
         let target = upcoming ?? pendingEvents.map(\.start).max()
         if viewModel.eventAlertStart != target { viewModel.eventAlertStart = target }
+        let meetURL = pendingEvents.first { $0.start == target && $0.meetURL != nil }?.meetURL
+        if viewModel.eventAlertMeetURL != meetURL { viewModel.eventAlertMeetURL = meetURL }
 
         let active = !pending.isEmpty
         rescheduleAlertTimer(now: now, alertActive: active)

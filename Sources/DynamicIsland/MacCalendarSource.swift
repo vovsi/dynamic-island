@@ -88,7 +88,8 @@ final class MacCalendarSource {
                     start: $0.startDate,
                     end: $0.endDate,
                     isAllDay: $0.isAllDay,
-                    color: Color(nsColor: $0.calendar.color)
+                    color: Color(nsColor: $0.calendar.color),
+                    meetURL: Self.meetURL(in: $0)
                 )
             }
             .sorted(by: DayEvent.order)
@@ -124,6 +125,21 @@ final class MacCalendarSource {
             color: Color(nsColor: reminder.calendar.color),
             isReminder: true
         )
+    }
+
+    private static let meetRegex = try? NSRegularExpression(pattern: #"https://meet\.google\.com/[A-Za-z0-9?=&_/.-]+"#)
+
+    private static func meetURL(in event: EKEvent) -> URL? {
+        let texts = [event.url?.absoluteString, event.location, event.notes].compactMap { $0 }
+        for text in texts {
+            let range = NSRange(text.startIndex..., in: text)
+            if let match = meetRegex?.firstMatch(in: text, range: range),
+               let r = Range(match.range, in: text),
+               let url = URL(string: String(text[r])) {
+                return url
+            }
+        }
+        return nil
     }
 
     private static func isDeclined(_ event: EKEvent) -> Bool {

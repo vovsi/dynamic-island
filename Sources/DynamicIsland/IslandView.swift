@@ -40,9 +40,11 @@ struct IslandRootView: View {
                 } else if viewModel.hasEventAlert, let eventStart = viewModel.eventAlertStart {
                     EventAlertIndicator(
                         eventStart: eventStart,
-                        sideWidth: IslandViewModel.alertSideWidth,
+                        sideWidth: IslandViewModel.alertSideWidth
+                            + (viewModel.showsMeetButton ? IslandViewModel.meetExtraSideWidth : 0),
                         inset: viewModel.topRadius,
                         isHovering: viewModel.isHovering,
+                        meetURL: viewModel.eventAlertMeetURL,
                         onDismiss: viewModel.onDismissEventAlert
                     )
                         .frame(height: viewModel.notch.size.height)
@@ -88,23 +90,49 @@ private struct EventAlertIndicator: View {
     let sideWidth: CGFloat
     let inset: CGFloat
     let isHovering: Bool
+    let meetURL: URL?
     let onDismiss: () -> Void
 
     private static let countdownColor = Color(red: 0.3, green: 0.68, blue: 1.0)
 
     var body: some View {
         HStack(spacing: 0) {
-            PulsingDot()
-                .frame(width: sideWidth)
+            ZStack(alignment: .leading) {
+                if isHovering, let meetURL {
+                    Button {
+                        NSWorkspace.shared.open(meetURL)
+                        onDismiss()
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "video.fill")
+                            Text(tr("Join Meet", "Перейти в Meet"))
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 9)
+                        .frame(height: 20)
+                        .background(Capsule().fill(Color(red: 0.12, green: 0.45, blue: 0.95)))
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .transition(.opacity)
+                } else {
+                    PulsingDot()
+                        .frame(width: sideWidth)
+                }
+            }
+            .frame(width: sideWidth, alignment: .leading)
 
             Spacer(minLength: 0)
 
-            ZStack {
+            ZStack(alignment: .trailing) {
                 if isHovering {
                     Button(action: onDismiss) {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(.white.opacity(0.75))
-                            .frame(width: sideWidth, height: sideWidth)
+                            .frame(width: IslandViewModel.alertSideWidth, height: IslandViewModel.alertSideWidth)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -123,7 +151,7 @@ private struct EventAlertIndicator: View {
                     .transition(.opacity)
                 }
             }
-            .frame(width: sideWidth)
+            .frame(width: sideWidth, alignment: .trailing)
         }
         .font(.system(size: 13, weight: .semibold))
         .padding(.horizontal, inset)

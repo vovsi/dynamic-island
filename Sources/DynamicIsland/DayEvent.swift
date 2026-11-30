@@ -10,6 +10,8 @@ struct DayEvent: Identifiable, Equatable {
     let color: Color
     /// Item from the Reminders app (zero-length at its due time) rather than a calendar event.
     var isReminder = false
+    /// Google Meet link found in the event's URL, location or notes.
+    var meetURL: URL?
 
     func isOngoing(at date: Date) -> Bool { start <= date && date < end }
     func hasEnded(at date: Date) -> Bool { end <= date }
