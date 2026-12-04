@@ -12,7 +12,7 @@ final class DeviceBatteryStore: ObservableObject {
     static let shared = DeviceBatteryStore()
     static let refreshInterval: TimeInterval = 60
     /// Icons the mini dashboard shows at most.
-    static let maxShown = 4
+    static let maxShown = 5
 
     @Published private(set) var devices: [DeviceBattery] = []
     /// What the iPhone file looks like right now, for the Settings window.
@@ -122,7 +122,7 @@ final class DeviceBatteryStore: ObservableObject {
     private static func collect() async -> ([Reading], PhoneStatus, EcoFlowStatus) {
         var byID: [String: Reading] = [:]
         // The IORegistry reports a charging flag, so it wins over system_profiler for the same device.
-        for reading in await bluetoothReadings() { byID[reading.id] = reading }
+        for reading in withRememberedCases(await bluetoothReadings()) { byID[reading.id] = reading }
         for reading in hidReadings() { byID[reading.id] = reading }
         let (phone, phoneStatus) = phoneReading()
         if let phone { byID[phone.id] = phone }
@@ -316,7 +316,7 @@ final class DeviceBatteryStore: ObservableObject {
                     if let caseLevel = percent(info["device_batteryLevelCase"]) {
                         readings.append(Reading(
                             id: id + "-case",
-                            name: tr("\(name) case", "Кейс \(name)"),
+                            name: caseName(name),
                             kind: .headphonesCase,
                             percent: caseLevel,
                             isCharging: false
@@ -326,6 +326,61 @@ final class DeviceBatteryStore: ObservableObject {
             }
         }
         return readings
+    }
+
+    // MARK: - Earbud case
+
+    /// Last case level per case id, with the time it was seen.
+    private nonisolated static let caseLevelsKey = "lastHeadphonesCaseLevels"
+    /// A remembered case level older than this is dropped rather than shown.
+    nonisolated static let caseMemoryInterval: TimeInterval = 7 * 24 * 60 * 60
+
+    /// AirPods report the case level only while a bud sits in it, so the last level seen is kept
+    /// and shown, marked with its age, while both buds are out.
+    private nonisolated static func withRememberedCases(_ readings: [Reading]) -> [Reading] {
+        let defaults = UserDefaults.standard
+        var stored = defaults.dictionary(forKey: caseLevelsKey) as? [String: [String: Double]] ?? [:]
+        let now = Date()
+        for reading in readings where reading.kind == .headphonesCase {
+            stored[reading.id] = ["percent": Double(reading.percent), "date": now.timeIntervalSince1970]
+        }
+
+        let present = Set(readings.map(\.id))
+        var result = readings
+        for buds in readings where buds.kind == .headphones {
+            let caseID = buds.id + "-case"
+            guard !present.contains(caseID),
+                  let saved = stored[caseID], let percent = saved["percent"], let stamp = saved["date"]
+            else { continue }
+            let seen = Date(timeIntervalSince1970: stamp)
+            guard now.timeIntervalSince(seen) < caseMemoryInterval else {
+                stored[caseID] = nil
+                continue
+            }
+            result.append(Reading(
+                id: caseID,
+                name: caseName(buds.name),
+                kind: .headphonesCase,
+                percent: Int(percent),
+                isCharging: false,
+                detail: tr("updated \(ago(seen, now: now))", "обновлено \(ago(seen, now: now))")
+            ))
+        }
+        defaults.set(stored, forKey: caseLevelsKey)
+        return result
+    }
+
+    private nonisolated static func caseName(_ name: String) -> String {
+        tr("\(name) case", "Кейс \(name)")
+    }
+
+    /// "25 min ago" / "25 мин. назад".
+    private nonisolated static func ago(_ date: Date, now: Date) -> String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = L10n.locale
+        formatter.unitsStyle = .short
+        formatter.dateTimeStyle = .named
+        return formatter.localizedString(for: date, relativeTo: now)
     }
 
     // MARK: - Parsing
