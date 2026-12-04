@@ -127,59 +127,64 @@ struct WeatherForecastPanel: View {
     // MARK: - Expanded
 
     private var expanded: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             if let current = weather.current {
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     Image(systemName: WeatherCondition.symbol(code: current.code, isDay: current.isDay))
                         .symbolRenderingMode(.multicolor)
-                        .font(.system(size: 24))
+                        .font(.system(size: 34))
                     Text(WeatherPill.degrees(current.temperature))
-                        .font(.system(size: 26, weight: .semibold, design: .rounded))
+                        .font(.system(size: 38, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(.white)
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(weather.city ?? "")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                         Text(WeatherCondition.title(code: current.code))
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.6))
-                        Text(details(current))
-                            .font(.system(size: 9.5, weight: .medium))
-                            .monospacedDigit()
-                            .foregroundStyle(.white.opacity(0.4))
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.65))
                             .lineLimit(1)
                     }
-                }
-
-                Rectangle()
-                    .fill(.white.opacity(0.08))
-                    .frame(height: 1)
-
-                let low = weather.days.map(\.min).min() ?? 0
-                let high = weather.days.map(\.max).max() ?? 0
-                VStack(spacing: 2) {
-                    ForEach(Array(weather.days.enumerated()), id: \.element.id) { index, day in
-                        DayRow(day: day, isToday: index == 0, weekLow: low, weekHigh: high)
+                    Spacer(minLength: 4)
+                    VStack(alignment: .leading, spacing: 3) {
+                        detail("thermometer.medium", tr("Feels like", "Ощущается") + " " + WeatherPill.degrees(current.apparentTemperature))
+                        detail("wind", String(format: "%.0f", current.windSpeed) + (weather.usesMetric ? tr(" m/s", " м/с") : tr(" mph", " миль/ч")))
+                        detail("humidity.fill", "\(Int(current.humidity))%")
                     }
                 }
+
+                HStack(spacing: 2) {
+                    ForEach(Array(weather.days.enumerated()), id: \.element.id) { index, day in
+                        DayColumn(day: day, isToday: index == 0)
+                    }
+                }
+                .frame(maxHeight: .infinity)
             }
         }
-        .padding(10)
+        .padding(12)
     }
 
-    private func details(_ current: WeatherStore.Current) -> String {
-        let wind = String(format: "%.0f", current.windSpeed) + (weather.usesMetric ? tr(" m/s", " м/с") : tr(" mph", " миль/ч"))
-        return tr("Feels", "Ощущается") + " \(WeatherPill.degrees(current.apparentTemperature)) · \(wind) · \(Int(current.humidity))%"
+    private func detail(_ symbol: String, _ text: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.45))
+                .frame(width: 14)
+            Text(text)
+                .font(.system(size: 12, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(.white.opacity(0.75))
+                .lineLimit(1)
+        }
     }
 }
 
-private struct DayRow: View {
+/// One forecast day as a column: weekday, condition, rain chance, high and low.
+private struct DayColumn: View {
     let day: WeatherStore.Day
     let isToday: Bool
-    let weekLow: Double
-    let weekHigh: Double
 
     private static var weekday: Date.FormatStyle {
         var style = Date.FormatStyle(locale: L10n.locale).weekday(.abbreviated)
@@ -188,56 +193,52 @@ private struct DayRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text(isToday ? tr("Today", "Сегодня") : day.date.formatted(Self.weekday))
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(isToday ? 1 : 0.75))
-                .frame(width: 42, alignment: .leading)
+        VStack(spacing: 4) {
+            Text(isToday ? tr("Today", "Сегодня") : day.date.formatted(Self.weekday).capitalized(with: L10n.locale))
+                .font(.system(size: 12, weight: isToday ? .bold : .semibold))
+                .foregroundStyle(.white.opacity(isToday ? 1 : 0.7))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             Image(systemName: WeatherCondition.symbol(code: day.code))
                 .symbolRenderingMode(.multicolor)
-                .font(.system(size: 11))
-                .frame(width: 18)
-            Text(day.precipitationChance.map { $0 >= 20 ? "\($0)%" : "" } ?? "")
-                .font(.system(size: 9, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(.cyan)
-                .frame(width: 28, alignment: .leading)
+                .font(.system(size: 28))
+                .frame(height: 34)
+            precipitation
+                .frame(height: 14)
             Spacer(minLength: 0)
-            Text(WeatherPill.degrees(day.min))
-                .font(.system(size: 11, weight: .medium, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(.white.opacity(0.5))
-                .frame(width: 28, alignment: .trailing)
-            TemperatureBar(low: day.min, high: day.max, weekLow: weekLow, weekHigh: weekHigh)
-                .frame(width: 60, height: 4)
             Text(WeatherPill.degrees(day.max))
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .font(.system(size: 18, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(.white)
-                .frame(width: 28, alignment: .trailing)
+                .lineLimit(1)
+            Text(WeatherPill.degrees(day.min))
+                .font(.system(size: 15, weight: .medium, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.white.opacity(0.5))
+                .lineLimit(1)
         }
-        .frame(height: 17)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(.white.opacity(isToday ? 0.07 : 0))
+        )
     }
-}
 
-private struct TemperatureBar: View {
-    let low: Double
-    let high: Double
-    let weekLow: Double
-    let weekHigh: Double
-
-    var body: some View {
-        GeometryReader { geo in
-            let span = max(weekHigh - weekLow, 1)
-            let start = CGFloat((low - weekLow) / span) * geo.size.width
-            let width = max(CGFloat((high - low) / span) * geo.size.width, geo.size.height)
-            ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.1))
-                Capsule()
-                    .fill(LinearGradient(colors: [.cyan, .yellow, .orange], startPoint: .leading, endPoint: .trailing))
-                    .frame(width: width)
-                    .offset(x: min(start, geo.size.width - width))
+    @ViewBuilder
+    private var precipitation: some View {
+        if let chance = day.precipitationChance, chance >= 20 {
+            HStack(spacing: 2) {
+                Image(systemName: "drop.fill")
+                    .font(.system(size: 9))
+                Text("\(chance)%")
+                    .font(.system(size: 12, weight: .semibold))
+                    .monospacedDigit()
             }
+            .foregroundStyle(.cyan)
+            .lineLimit(1)
+        } else {
+            Color.clear
         }
     }
 }
