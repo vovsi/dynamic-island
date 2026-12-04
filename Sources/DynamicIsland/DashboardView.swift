@@ -124,7 +124,11 @@ struct DashboardView: View {
                 TouchpadIcon(color: keyboardLock.isLocked ? .orange : .white.opacity(0.75))
                     .frame(width: headerButtonSize * 0.54, height: headerButtonSize * 0.46)
                     .frame(width: headerButtonSize, height: headerButtonSize)
-                    .background(Circle().fill(.white.opacity(keyboardLock.isLocked ? 0.2 : 0.1)))
+                    .islandControlSurface(
+                        Circle(),
+                        darkFill: .white.opacity(keyboardLock.isLocked ? 0.2 : 0.1),
+                        isActive: keyboardLock.isLocked
+                    )
             }
             .buttonStyle(.plain)
             .hoverHint(tr("Keyboard cleaning", "Очистка клавиатуры"))
@@ -143,7 +147,11 @@ struct DashboardView: View {
                 TabletIcon(color: keepAwake.isActive ? .orange : .white.opacity(0.75))
                     .frame(width: headerButtonSize * 0.46, height: headerButtonSize * 0.46)
                     .frame(width: headerButtonSize, height: headerButtonSize)
-                    .background(Circle().fill(.white.opacity(isKeepAwakePickerOpen ? 0.2 : 0.1)))
+                    .islandControlSurface(
+                        Circle(),
+                        darkFill: .white.opacity(isKeepAwakePickerOpen ? 0.2 : 0.1),
+                        isActive: isKeepAwakePickerOpen
+                    )
             }
             .buttonStyle(.plain)
             .hoverHint(tr("Anti-sleep", "Антисон"))
@@ -152,7 +160,7 @@ struct DashboardView: View {
                     .font(.system(size: headerButtonSize * 0.5, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.75))
                     .frame(width: headerButtonSize, height: headerButtonSize)
-                    .background(Circle().fill(.white.opacity(0.1)))
+                    .islandControlSurface(Circle(), darkFill: .white.opacity(0.1))
                     .overlay(alignment: .topTrailing) {
                         if updateAvailable {
                             Circle().fill(Color.accentColor)
@@ -366,7 +374,7 @@ private struct DaySwitcher: View {
                 .font(.system(size: 9, weight: .bold))
                 .foregroundStyle(.white.opacity(0.7))
                 .frame(width: 22, height: 16)
-                .background(Capsule().fill(.white.opacity(0.1)))
+                .islandControlSurface(Capsule(), darkFill: .white.opacity(0.1))
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

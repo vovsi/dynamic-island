@@ -4,7 +4,8 @@ import SwiftUI
 enum IslandTheme: String, CaseIterable, Identifiable {
     /// Solid black, blending into the camera housing.
     case dark
-    /// Liquid glass: black over the camera housing, fading into clear glass towards the bottom.
+    /// Liquid glass: black over the camera housing fading into a fully clear island, with the
+    /// cards and controls as separate drops of glass, like Control Center.
     case glass
 
     var id: String { rawValue }
@@ -30,8 +31,8 @@ extension EnvironmentValues {
 
 // MARK: - Island background
 
-/// The island's own body: solid black, or liquid glass under a black fade that keeps the camera
-/// housing pitch black and clears up towards the bottom.
+/// The island's own body: solid black, or a black fade that keeps the camera housing pitch black
+/// and clears up to nothing towards the bottom (the glass is on the cards, not under them).
 struct IslandBackground<S: Shape>: View {
     let theme: IslandTheme
     let shape: S
@@ -52,37 +53,28 @@ struct IslandBackground<S: Shape>: View {
                     y: isExpanded ? 8 : 0
                 )
         case .glass:
-            ZStack(alignment: .top) {
-                glass
-                // An overlay never sizes its base, so the taller fade cannot stretch the clip
-                // (or the island) below the island's current height.
-                Color.clear
-                    .overlay(alignment: .top) {
-                        Rectangle()
-                            .fill(Self.fade(notchHeight: notchHeight, height: fadeHeight))
-                            .frame(height: max(fadeHeight, notchHeight))
-                    }
-                    .clipShape(shape)
-            }
+            // An overlay never sizes its base, so the taller fade cannot stretch the clip
+            // (or the island) below the island's current height.
+            Color.clear
+                .overlay(alignment: .top) {
+                    Rectangle()
+                        .fill(Self.fade(notchHeight: notchHeight, height: fadeHeight))
+                        .frame(height: max(fadeHeight, notchHeight))
+                }
+                .clipShape(shape)
         }
     }
 
-    @ViewBuilder
-    private var glass: some View {
-        if #available(macOS 26.0, *) {
-            // The collapsed island is all black anyway: no glass to sample the desktop behind it.
-            Color.clear.glassEffect(isExpanded ? .clear : .identity, in: shape)
-        } else {
-            shape.fill(.ultraThinMaterial).opacity(isExpanded ? 1 : 0)
-        }
-    }
+    /// Share of the island's height where the fade has cleared completely.
+    static var fadeEnd: Double { 0.6 }
 
-    /// Pitch black down to the bottom of the camera housing, then a smoothstep fade to clear at
-    /// the bottom edge: flat at both ends, so neither shows a seam. Sampled densely so the curve
-    /// has no visible kinks or bands.
+    /// Pitch black down to the bottom of the camera housing, then a smoothstep fade that is fully
+    /// clear by `fadeEnd`: flat at both ends, so neither shows a seam. Sampled densely so the
+    /// curve has no visible kinks or bands.
     static func fade(notchHeight: CGFloat, height: CGFloat) -> LinearGradient {
         let height = max(height, notchHeight, 1)
         let start = min(notchHeight / height, 1)
+        let end = max(start, fadeEnd)
         let samples = 48
         var stops = [Gradient.Stop(color: .black, location: 0)]
         for i in 0...samples {
@@ -90,9 +82,10 @@ struct IslandBackground<S: Shape>: View {
             let eased = t * t * (3 - 2 * t)
             stops.append(Gradient.Stop(
                 color: .black.opacity(1 - eased),
-                location: start + (1 - start) * t
+                location: start + (end - start) * t
             ))
         }
+        stops.append(Gradient.Stop(color: .clear, location: 1))
         return LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
     }
 }
@@ -157,15 +150,37 @@ private struct CardSurface: ViewModifier {
                 .background(shape.fill(.white.opacity(0.07)))
                 .overlay(shape.strokeBorder(.white.opacity(0.06), lineWidth: 1))
         case .glass:
-            content
-                .background(
-                    shape.fill(LinearGradient(
-                        colors: [.white.opacity(0.11), .white.opacity(0.04)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ))
-                )
-                .overlay(shape.strokeBorder(glassRim, lineWidth: 1))
+            if #available(macOS 26.0, *) {
+                content.glassEffect(.clear.interactive(), in: shape)
+            } else {
+                content
+                    .background(shape.fill(.ultraThinMaterial))
+                    .overlay(shape.strokeBorder(glassRim, lineWidth: 1))
+            }
+        }
+    }
+}
+
+/// Small control on the island: round header button, weather pill, day arrows.
+private struct ControlSurface<S: InsettableShape>: ViewModifier {
+    @Environment(\.islandTheme) private var theme
+    let shape: S
+    let darkFill: Color
+    let isActive: Bool
+
+    func body(content: Content) -> some View {
+        switch theme {
+        case .dark:
+            content.background(shape.fill(darkFill))
+        case .glass:
+            if #available(macOS 26.0, *) {
+                let tint: Color? = isActive ? Color.white.opacity(0.18) : nil
+                content.glassEffect(Glass.clear.tint(tint).interactive(), in: shape)
+            } else {
+                content
+                    .background(shape.fill(.white.opacity(isActive ? 0.2 : 0.08)))
+                    .overlay(shape.strokeBorder(glassRim, lineWidth: 1))
+            }
         }
     }
 }
@@ -191,5 +206,10 @@ extension View {
 
     func islandCardSurface(cornerRadius: CGFloat) -> some View {
         modifier(CardSurface(cornerRadius: cornerRadius))
+    }
+
+    /// `darkFill` is the control's fill in the dark theme; `isActive` lights the glass drop up.
+    func islandControlSurface(_ shape: some InsettableShape, darkFill: Color, isActive: Bool = false) -> some View {
+        modifier(ControlSurface(shape: shape, darkFill: darkFill, isActive: isActive))
     }
 }
