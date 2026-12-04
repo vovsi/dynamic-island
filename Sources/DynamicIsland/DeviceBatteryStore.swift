@@ -1,12 +1,15 @@
 import AppKit
 import Foundation
 import IOKit
+import IOKit.ps
 
 /// Battery levels of the Bluetooth accessories paired with this Mac, refreshed every minute, or only when the island expands in power saving mode.
 ///
-/// Three sources, merged by device name: the IORegistry (Magic Mouse / Keyboard / Trackpad report
-/// `BatteryPercent` there), `system_profiler SPBluetoothDataType` (AirPods report left/right/case there)
-/// and, when it is set up, the EcoFlow cloud for a power station. Only the last one needs credentials.
+/// Sources, merged by device name: the accessory power sources (what the system Batteries widget
+/// shows: AirPods buds and case, each with a charging flag; the case is reported even on a charger
+/// with the buds out), the IORegistry (Magic Mouse / Keyboard / Trackpad report `BatteryPercent`
+/// there), `system_profiler SPBluetoothDataType` as a fallback for AirPods, the iPhone file and,
+/// when it is set up, the EcoFlow cloud for a power station. Only the last one needs credentials.
 @MainActor
 final class DeviceBatteryStore: ObservableObject {
     static let shared = DeviceBatteryStore()
@@ -121,9 +124,11 @@ final class DeviceBatteryStore: ObservableObject {
 
     private static func collect() async -> ([Reading], PhoneStatus, EcoFlowStatus) {
         var byID: [String: Reading] = [:]
-        // The IORegistry reports a charging flag, so it wins over system_profiler for the same device.
-        for reading in withRememberedCases(await bluetoothReadings()) { byID[reading.id] = reading }
+        // Later sources report a charging flag, so they win over system_profiler for the same device.
+        for reading in await bluetoothReadings() { byID[reading.id] = reading }
+        for reading in powerSourceReadings() { byID[reading.id] = reading }
         for reading in hidReadings() { byID[reading.id] = reading }
+        byID = Dictionary(withRememberedCases(Array(byID.values)).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let (phone, phoneStatus) = phoneReading()
         if let phone { byID[phone.id] = phone }
         let (station, ecoFlowStatus) = await ecoFlowReading()
@@ -290,6 +295,89 @@ final class DeviceBatteryStore: ObservableObject {
         }
         return readings
     }
+
+    /// Accessory power sources, the list `pmset -g accps` prints and the Batteries widget reads.
+    /// AirPods come as one source per part (Left / Right / Case) sharing a group identifier.
+    private nonisolated static func powerSourceReadings() -> [Reading] {
+        guard let copySources = copyPowerSourcesByType,
+              let info = copySources(allPowerSources)?.takeRetainedValue(),
+              let list = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef]
+        else { return [] }
+
+        struct Part {
+            let name: String
+            let part: String
+            let category: String
+            let percent: Int
+            let isCharging: Bool
+        }
+        var groups: [String: [Part]] = [:]
+        for source in list {
+            guard let description = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any],
+                  description[kIOPSTypeKey] as? String == accessorySourceType,
+                  (description[kIOPSIsPresentKey] as? Bool) ?? true,
+                  let name = description[kIOPSNameKey] as? String,
+                  let current = description[kIOPSCurrentCapacityKey] as? Int
+            else { continue }
+            let maximum = max((description[kIOPSMaxCapacityKey] as? Int) ?? 100, 1)
+            let percent = current * 100 / maximum
+            guard (0...100).contains(percent) else { continue }
+
+            let part = Part(
+                name: name,
+                part: (description["Part Identifier"] as? String) ?? "",
+                category: (description["Accessory Category"] as? String) ?? "",
+                percent: percent,
+                isCharging: (description[kIOPSIsChargingKey] as? Bool) ?? false
+            )
+            let group = (description["Group Identifier"] as? String)
+                ?? (description["Accessory Identifier"] as? String)
+                ?? name
+            groups[group, default: []].append(part)
+        }
+
+        var readings: [Reading] = []
+        for parts in groups.values {
+            let cases = parts.filter { $0.part == casePart }
+            let others = parts.filter { $0.part != casePart }
+            // Buds name the group; a case on its own keeps the system's "AirPods case" name.
+            let ownerName = others.first?.name
+            if let ownerName {
+                // Earbuds: the lower of the two sides is what matters.
+                let lowest = others.min { $0.percent < $1.percent }!
+                readings.append(Reading(
+                    id: identifier(ownerName),
+                    name: ownerName,
+                    kind: kind(category: lowest.category, name: ownerName),
+                    percent: lowest.percent,
+                    isCharging: others.contains { $0.isCharging }
+                ))
+            }
+            if let box = cases.first {
+                readings.append(Reading(
+                    id: ownerName.map { identifier($0) + "-case" } ?? identifier(box.name),
+                    name: ownerName.map(caseName) ?? box.name,
+                    kind: .headphonesCase,
+                    percent: box.percent,
+                    isCharging: box.isCharging
+                ))
+            }
+        }
+        return readings
+    }
+
+    /// `IOPSCopyPowerSourcesInfo` lists only the Mac's own battery; accessories come from this
+    /// call, which IOKit exports but does not declare.
+    private nonisolated static let copyPowerSourcesByType: (@convention(c) (Int32) -> Unmanaged<CFTypeRef>?)? = {
+        guard let handle = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_NOW),
+              let symbol = dlsym(handle, "IOPSCopyPowerSourcesByType")
+        else { return nil }
+        return unsafeBitCast(symbol, to: (@convention(c) (Int32) -> Unmanaged<CFTypeRef>?).self)
+    }()
+    /// Source type argument: internal battery, UPS and accessories alike.
+    private nonisolated static let allPowerSources: Int32 = 0
+    private nonisolated static let accessorySourceType = "Accessory Source"
+    private nonisolated static let casePart = "Case"
 
     /// Connected Bluetooth devices that report a level, AirPods above all.
     private nonisolated static func bluetoothReadings() async -> [Reading] {
