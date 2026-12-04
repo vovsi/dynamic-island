@@ -15,7 +15,7 @@ struct WeatherPill: View {
     var body: some View {
         compact
             .frame(height: height)
-            .islandControlSurface(Capsule(), darkFill: Color(white: isActive ? 0.18 : 0.1), isActive: isActive)
+            .background(Capsule().fill(Color(white: isActive ? 0.18 : 0.1)))
             .contentShape(Capsule())
             .onTapGesture {
                 weather.current == nil ? onOpenSettings() : onToggle()
