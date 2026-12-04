@@ -38,7 +38,9 @@ final class CalendarStore: ObservableObject {
 
     private let source = MacCalendarSource()
     private var timer: Timer?
-    /// Calendar part of `schedule`; today's reminders are merged into it once fetched.
+    /// Calendar parts of `events` and `schedule`; today's reminders are merged in once fetched:
+    /// all-day ones go to Events, timed ones to Schedule.
+    private var calendarEvents: [DayEvent] = []
     private var scheduleEvents: [DayEvent] = []
     private var reminders: [DayEvent] = []
     private var remindersTask: Task<Void, Never>?
@@ -88,6 +90,7 @@ final class CalendarStore: ObservableObject {
         remindersAccess = Self.state(source.remindersAccess)
         guard access == .ready else {
             events = []
+            calendarEvents = []
             scheduleEvents = []
             reminders = []
             schedule = []
@@ -118,9 +121,9 @@ final class CalendarStore: ObservableObject {
             to: today.end,
             calendarIDs: Set(calendars.filter { $0.block != .hidden }.map(\.id))
         )
-        events = all.filter { blocks[$0.calendarID] == .events }
+        calendarEvents = all.filter { blocks[$0.calendarID] == .events }
         scheduleEvents = all.filter { blocks[$0.calendarID] == .schedule }
-        mergeSchedule()
+        mergeReminders()
         lastRefresh = Date()
         loadShownDay()
 
@@ -129,13 +132,21 @@ final class CalendarStore: ObservableObject {
             let fetched = await source.reminders(from: today.start, to: today.end)
             guard !Task.isCancelled else { return }
             reminders = fetched
-            mergeSchedule()
+            mergeReminders()
         }
     }
 
-    private func mergeSchedule() {
-        schedule = (scheduleEvents + reminders).sorted(by: DayEvent.order)
-        if dayOffset == 0 { shownSchedule = schedule }
+    private func mergeReminders() {
+        events = Self.merge(calendarEvents, reminders.filter(\.isAllDay))
+        schedule = Self.merge(scheduleEvents, reminders.filter { !$0.isAllDay })
+        if dayOffset == 0 {
+            shownEvents = events
+            shownSchedule = schedule
+        }
+    }
+
+    private static func merge(_ events: [DayEvent], _ reminders: [DayEvent]) -> [DayEvent] {
+        (events + reminders).sorted(by: DayEvent.order)
     }
 
     // MARK: - Day browsing
@@ -171,13 +182,15 @@ final class CalendarStore: ObservableObject {
             to: range.end,
             calendarIDs: Set(calendars.filter { $0.block != .hidden }.map(\.id))
         )
+        let dayEvents = all.filter { blocks[$0.calendarID] == .events }
         let daySchedule = all.filter { blocks[$0.calendarID] == .schedule }
-        shownEvents = all.filter { blocks[$0.calendarID] == .events }
+        shownEvents = dayEvents
         shownSchedule = daySchedule.sorted(by: DayEvent.order)
         shownRemindersTask = Task {
             let dayReminders = await source.reminders(from: range.start, to: range.end)
             guard !Task.isCancelled, dayOffset == offset else { return }
-            shownSchedule = (daySchedule + dayReminders).sorted(by: DayEvent.order)
+            shownEvents = Self.merge(dayEvents, dayReminders.filter(\.isAllDay))
+            shownSchedule = Self.merge(daySchedule, dayReminders.filter { !$0.isAllDay })
         }
     }
 

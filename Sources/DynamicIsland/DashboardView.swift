@@ -502,9 +502,16 @@ private struct EventRow: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            Capsule()
-                .fill(event.color)
-                .frame(width: 3, height: 14)
+            if event.isReminder {
+                Image(systemName: "circle")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(event.color)
+                    .frame(width: 9)
+            } else {
+                Capsule()
+                    .fill(event.color)
+                    .frame(width: 3, height: 14)
+            }
             Text(event.isAllDay ? tr("All day", "Весь день") : "\(timeText(event.start))–\(timeText(event.end))")
                 .font(.system(size: 10, weight: .medium, design: .rounded))
                 .monospacedDigit()
