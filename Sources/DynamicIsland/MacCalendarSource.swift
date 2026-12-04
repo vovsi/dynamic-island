@@ -96,10 +96,18 @@ final class MacCalendarSource {
     }
 
     /// Incomplete reminders due within [start, end), from all reminder lists.
+    /// EventKit may match all-day (floating) due dates in another time zone, so it is asked for
+    /// a day more on each side and the due day is checked here in local time.
     func reminders(from start: Date, to end: Date) async -> [DayEvent] {
         guard remindersAccess == .granted else { return [] }
-        let predicate = store.predicateForIncompleteReminders(withDueDateStarting: start, ending: end, calendars: nil)
+        let calendar = Calendar.current
+        let predicate = store.predicateForIncompleteReminders(
+            withDueDateStarting: calendar.date(byAdding: .day, value: -1, to: start),
+            ending: calendar.date(byAdding: .day, value: 1, to: end),
+            calendars: nil
+        )
         return await Self.fetchReminders(store: store, predicate: predicate)
+            .filter { $0.start >= start && $0.start < end }
     }
 
     private nonisolated static func fetchReminders(store: EKEventStore, predicate: NSPredicate) async -> [DayEvent] {
@@ -111,8 +119,10 @@ final class MacCalendarSource {
     }
 
     private nonisolated static func dayEvent(_ reminder: EKReminder) -> DayEvent? {
-        guard let components = reminder.dueDateComponents,
-              let due = Calendar.current.date(from: components) else { return nil }
+        guard var components = reminder.dueDateComponents else { return nil }
+        // A due day without a time is the same day wherever you are: read it in local time.
+        if components.hour == nil { components.timeZone = nil }
+        guard let due = Calendar.current.date(from: components) else { return nil }
         let isAllDay = components.hour == nil
         let start = isAllDay ? Calendar.current.startOfDay(for: due) : due
         return DayEvent(

@@ -479,6 +479,7 @@ struct SettingsView: View {
                     }
                 }
             }
+            remindersAccessRow
             Text(tr("Google is connected through System Settings → Internet Accounts → Google (enable Calendars). How often macOS syncs it is set in Calendar → Settings → Accounts.", "Google подключается в Системных настройках → Учётные записи интернета → Google (включите «Календари»). Частота синхронизации задаётся в Календаре → Настройки → Учётные записи."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -499,6 +500,28 @@ struct SettingsView: View {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var remindersAccessRow: some View {
+        switch calendars.remindersAccess {
+        case .ready:
+            EmptyView()
+        case .notDetermined:
+            HStack {
+                Text(tr("Reminders are not shown in the schedule: access is required.", "Напоминания не видны в расписании: нужен доступ."))
+                    .foregroundStyle(.orange)
+                Spacer()
+                Button(tr("Allow Access", "Разрешить доступ")) { Task { await calendars.requestRemindersAccess() } }
+            }
+        case .denied:
+            HStack {
+                Text(tr("Reminders are not shown in the schedule: access is denied.", "Напоминания не видны в расписании: доступ запрещён."))
+                    .foregroundStyle(.orange)
+                Spacer()
+                Button(tr("Open Privacy Settings", "Открыть настройки конфиденциальности")) { calendars.openRemindersPrivacySettings() }
             }
         }
     }

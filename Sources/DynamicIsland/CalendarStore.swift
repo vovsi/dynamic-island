@@ -14,6 +14,9 @@ final class CalendarStore: ObservableObject {
     private static let calendarPrivacyURL = URL(
         string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars"
     )!
+    private static let remindersPrivacyURL = URL(
+        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders"
+    )!
 
     enum AccessState: Equatable {
         case ready
@@ -22,6 +25,8 @@ final class CalendarStore: ObservableObject {
     }
 
     @Published private(set) var access: AccessState = .notDetermined
+    /// Reminders only add to the schedule, so missing access is shown in Settings, not on the island.
+    @Published private(set) var remindersAccess: AccessState = .notDetermined
     @Published private(set) var events: [DayEvent] = []
     @Published private(set) var schedule: [DayEvent] = []
     @Published private(set) var calendars: [CalendarOption] = []
@@ -79,11 +84,8 @@ final class CalendarStore: ObservableObject {
     }
 
     private func reload() {
-        switch source.access {
-        case .granted: access = .ready
-        case .notDetermined: access = .notDetermined
-        case .denied: access = .denied
-        }
+        access = Self.state(source.access)
+        remindersAccess = Self.state(source.remindersAccess)
         guard access == .ready else {
             events = []
             scheduleEvents = []
@@ -201,5 +203,22 @@ final class CalendarStore: ObservableObject {
 
     func openPrivacySettings() {
         NSWorkspace.shared.open(Self.calendarPrivacyURL)
+    }
+
+    func requestRemindersAccess() async {
+        _ = await source.requestRemindersAccess()
+        refresh()
+    }
+
+    func openRemindersPrivacySettings() {
+        NSWorkspace.shared.open(Self.remindersPrivacyURL)
+    }
+
+    private static func state(_ access: MacCalendarSource.Access) -> AccessState {
+        switch access {
+        case .granted: return .ready
+        case .notDetermined: return .notDetermined
+        case .denied: return .denied
+        }
     }
 }
