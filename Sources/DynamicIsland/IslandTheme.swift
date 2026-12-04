@@ -54,10 +54,14 @@ struct IslandBackground<S: Shape>: View {
         case .glass:
             ZStack(alignment: .top) {
                 glass
-                Rectangle()
-                    .fill(Self.fade(notchHeight: notchHeight, height: fadeHeight))
-                    .frame(height: max(fadeHeight, notchHeight))
-                    .frame(maxHeight: .infinity, alignment: .top)
+                // An overlay never sizes its base, so the taller fade cannot stretch the clip
+                // (or the island) below the island's current height.
+                Color.clear
+                    .overlay(alignment: .top) {
+                        Rectangle()
+                            .fill(Self.fade(notchHeight: notchHeight, height: fadeHeight))
+                            .frame(height: max(fadeHeight, notchHeight))
+                    }
                     .clipShape(shape)
             }
         }
