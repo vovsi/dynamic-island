@@ -19,6 +19,7 @@ enum AppSettings {
     static let topRowScaleKey = "topRowScale"
     static let powerSavingKey = "powerSaving"
     static let meetAccountKey = "meetAccountEmail"
+    static let islandThemeKey = "islandTheme"
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
@@ -36,6 +37,7 @@ enum AppSettings {
             languageKey: AppLanguage.system.rawValue,
             topRowScaleKey: defaultTopRowScale,
             powerSavingKey: false,
+            islandThemeKey: IslandTheme.dark.rawValue,
         ])
     }
 

@@ -111,14 +111,9 @@ struct WeatherForecastPanel: View {
     var body: some View {
         expanded
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Color(white: 0.12))
-                    .shadow(color: .black.opacity(0.6), radius: 14, y: 6)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(.white.opacity(0.08), lineWidth: 1)
+            .islandFloatingSurface(
+                cornerRadius: 16, fillWhite: 0.12,
+                shadowOpacity: 0.6, shadowRadius: 14, shadowY: 6, strokeOpacity: 0.08
             )
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .onTapGesture(perform: onToggle)

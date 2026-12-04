@@ -1,0 +1,191 @@
+import SwiftUI
+
+/// Look of the island, chosen in Settings.
+enum IslandTheme: String, CaseIterable, Identifiable {
+    /// Solid black, blending into the camera housing.
+    case dark
+    /// Liquid glass: black over the camera housing, fading into clear glass towards the bottom.
+    case glass
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .dark: return tr("Dark", "Тёмная")
+        case .glass: return tr("Transparent", "Прозрачная")
+        }
+    }
+}
+
+private struct IslandThemeKey: EnvironmentKey {
+    static let defaultValue: IslandTheme = .dark
+}
+
+extension EnvironmentValues {
+    var islandTheme: IslandTheme {
+        get { self[IslandThemeKey.self] }
+        set { self[IslandThemeKey.self] = newValue }
+    }
+}
+
+// MARK: - Island background
+
+/// The island's own body: solid black, or liquid glass under a black fade that keeps the camera
+/// housing pitch black and clears up towards the bottom.
+struct IslandBackground<S: Shape>: View {
+    let theme: IslandTheme
+    let shape: S
+    let isExpanded: Bool
+    let notchHeight: CGFloat
+    /// Height the fade is laid out for: the expanded island's. The collapsed island only shows its
+    /// top, which is still fully black, and expanding reveals the fade instead of stretching it.
+    let fadeHeight: CGFloat
+
+    var body: some View {
+        switch theme {
+        case .dark:
+            shape
+                .fill(Color.black)
+                .shadow(
+                    color: .black.opacity(isExpanded ? 0.55 : 0),
+                    radius: isExpanded ? 18 : 0,
+                    y: isExpanded ? 8 : 0
+                )
+        case .glass:
+            ZStack(alignment: .top) {
+                glass
+                Rectangle()
+                    .fill(Self.fade(notchHeight: notchHeight, height: fadeHeight))
+                    .frame(height: max(fadeHeight, notchHeight))
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .clipShape(shape)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var glass: some View {
+        if #available(macOS 26.0, *) {
+            // The collapsed island is all black anyway: no glass to sample the desktop behind it.
+            Color.clear.glassEffect(isExpanded ? .clear : .identity, in: shape)
+        } else {
+            shape.fill(.ultraThinMaterial).opacity(isExpanded ? 1 : 0)
+        }
+    }
+
+    /// Pitch black down to the bottom of the camera housing, then a smoothstep fade to clear at
+    /// the bottom edge: flat at both ends, so neither shows a seam. Sampled densely so the curve
+    /// has no visible kinks or bands.
+    static func fade(notchHeight: CGFloat, height: CGFloat) -> LinearGradient {
+        let height = max(height, notchHeight, 1)
+        let start = min(notchHeight / height, 1)
+        let samples = 48
+        var stops = [Gradient.Stop(color: .black, location: 0)]
+        for i in 0...samples {
+            let t = Double(i) / Double(samples)
+            let eased = t * t * (3 - 2 * t)
+            stops.append(Gradient.Stop(
+                color: .black.opacity(1 - eased),
+                location: start + (1 - start) * t
+            ))
+        }
+        return LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
+    }
+}
+
+// MARK: - Surfaces
+
+/// Light catching the rim of a glass pane: brighter at the top left, faint in the middle.
+private let glassRim = LinearGradient(
+    stops: [
+        .init(color: .white.opacity(0.38), location: 0),
+        .init(color: .white.opacity(0.08), location: 0.45),
+        .init(color: .white.opacity(0.04), location: 0.6),
+        .init(color: .white.opacity(0.18), location: 1),
+    ],
+    startPoint: .topLeading,
+    endPoint: .bottomTrailing
+)
+
+/// Popover or tooltip floating over the island.
+private struct FloatingSurface: ViewModifier {
+    @Environment(\.islandTheme) private var theme
+    let cornerRadius: CGFloat
+    let fillWhite: Double
+    let shadowOpacity: Double
+    let shadowRadius: CGFloat
+    let shadowY: CGFloat
+    let strokeOpacity: Double
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        switch theme {
+        case .dark:
+            content
+                .background(
+                    shape
+                        .fill(Color(white: fillWhite))
+                        .shadow(color: .black.opacity(shadowOpacity), radius: shadowRadius, y: shadowY)
+                )
+                .overlay(shape.strokeBorder(.white.opacity(strokeOpacity), lineWidth: 1))
+        case .glass:
+            if #available(macOS 26.0, *) {
+                content.glassEffect(.regular, in: shape)
+            } else {
+                content
+                    .background(shape.fill(.ultraThinMaterial))
+                    .overlay(shape.strokeBorder(glassRim, lineWidth: 1))
+            }
+        }
+    }
+}
+
+/// Card laid on the island's body.
+private struct CardSurface: ViewModifier {
+    @Environment(\.islandTheme) private var theme
+    let cornerRadius: CGFloat
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        switch theme {
+        case .dark:
+            content
+                .background(shape.fill(.white.opacity(0.07)))
+                .overlay(shape.strokeBorder(.white.opacity(0.06), lineWidth: 1))
+        case .glass:
+            content
+                .background(
+                    shape.fill(LinearGradient(
+                        colors: [.white.opacity(0.11), .white.opacity(0.04)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ))
+                )
+                .overlay(shape.strokeBorder(glassRim, lineWidth: 1))
+        }
+    }
+}
+
+extension View {
+    func islandFloatingSurface(
+        cornerRadius: CGFloat,
+        fillWhite: Double,
+        shadowOpacity: Double,
+        shadowRadius: CGFloat,
+        shadowY: CGFloat,
+        strokeOpacity: Double
+    ) -> some View {
+        modifier(FloatingSurface(
+            cornerRadius: cornerRadius,
+            fillWhite: fillWhite,
+            shadowOpacity: shadowOpacity,
+            shadowRadius: shadowRadius,
+            shadowY: shadowY,
+            strokeOpacity: strokeOpacity
+        ))
+    }
+
+    func islandCardSurface(cornerRadius: CGFloat) -> some View {
+        modifier(CardSurface(cornerRadius: cornerRadius))
+    }
+}

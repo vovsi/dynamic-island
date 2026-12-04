@@ -107,6 +107,7 @@ struct SettingsView: View {
     @AppStorage(AppSettings.phoneBatteryPathKey) private var phoneBatteryPath = ""
     @AppStorage(AppSettings.languageKey) private var language = AppLanguage.system.rawValue
     @AppStorage(AppSettings.topRowScaleKey) private var topRowScale = AppSettings.defaultTopRowScale
+    @AppStorage(AppSettings.islandThemeKey) private var islandTheme = IslandTheme.dark.rawValue
 
     @StateObject private var state = SettingsState()
 
@@ -263,6 +264,9 @@ struct SettingsView: View {
     /// Scales the whole first row of the expanded island: weather, battery badges, header buttons.
     private var topRowSection: some View {
         Section(tr("Island", "Остров")) {
+            Picker(tr("Appearance", "Тема оформления"), selection: $islandTheme) {
+                ForEach(IslandTheme.allCases) { Text($0.title).tag($0.rawValue) }
+            }
             VStack(alignment: .leading, spacing: 4) {
                 LabeledContent(tr("Top row size", "Размер первого ряда")) {
                     HStack(spacing: 8) {

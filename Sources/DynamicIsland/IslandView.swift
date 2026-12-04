@@ -6,20 +6,22 @@ struct IslandRootView: View {
     @ObservedObject var viewModel: IslandViewModel
     @ObservedObject private var updates = UpdateManager.shared
     @AppStorage(AppSettings.languageKey) private var language = AppLanguage.system.rawValue
+    @AppStorage(AppSettings.islandThemeKey) private var themeRaw = IslandTheme.dark.rawValue
     var onTap: () -> Void
 
     var body: some View {
         let size = viewModel.size
         let shape = NotchShape(topRadius: viewModel.topRadius, bottomRadius: viewModel.bottomRadius)
+        let theme = IslandTheme(rawValue: themeRaw) ?? .dark
 
         ZStack(alignment: .top) {
-            shape
-                .fill(Color.black)
-                .shadow(
-                    color: .black.opacity(viewModel.isExpanded ? 0.55 : 0),
-                    radius: viewModel.isExpanded ? 18 : 0,
-                    y: viewModel.isExpanded ? 8 : 0
-                )
+            IslandBackground(
+                theme: theme,
+                shape: shape,
+                isExpanded: viewModel.isExpanded,
+                notchHeight: viewModel.notch.size.height,
+                fadeHeight: viewModel.expandedSize.height
+            )
 
             ZStack(alignment: .top) {
                 if viewModel.isExpanded {
@@ -77,6 +79,7 @@ struct IslandRootView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .environment(\.colorScheme, .dark)
+        .environment(\.islandTheme, theme)
         .environment(\.locale, L10n.locale)
     }
 }

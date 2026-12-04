@@ -129,14 +129,9 @@ private struct HintBubble: View {
             .lineLimit(1)
             .padding(.horizontal, Self.sideInset)
             .padding(.vertical, 4)
-            .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(Color(white: 0.16))
-                    .shadow(color: .black.opacity(0.5), radius: 6, y: 3)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .strokeBorder(.white.opacity(0.1), lineWidth: 1)
+            .islandFloatingSurface(
+                cornerRadius: 7, fillWhite: 0.16,
+                shadowOpacity: 0.5, shadowRadius: 6, shadowY: 3, strokeOpacity: 0.1
             )
     }
 }

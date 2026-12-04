@@ -245,14 +245,9 @@ private struct KeepAwakePicker: View {
         }
         .padding(10)
         .fixedSize()
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color(white: 0.12))
-                .shadow(color: .black.opacity(0.6), radius: 14, y: 6)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(.white.opacity(0.08), lineWidth: 1)
+        .islandFloatingSurface(
+            cornerRadius: 14, fillWhite: 0.12,
+            shadowOpacity: 0.6, shadowRadius: 14, shadowY: 6, strokeOpacity: 0.08
         )
         .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .onTapGesture {}
@@ -423,14 +418,7 @@ private struct Card<Content: View>: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(.white.opacity(0.07))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(.white.opacity(0.06), lineWidth: 1)
-        )
+        .islandCardSurface(cornerRadius: 16)
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .onTapGesture(perform: onTap)
     }
